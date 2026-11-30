@@ -1,11 +1,14 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import { supabase } from '../../lib/supabase';
+import { openedFromRecoveryLink, supabase } from '../../lib/supabase';
 
 interface AuthContextValue {
   session: Session | null;
   user: User | null;
   loading: boolean;
+  // True after following a password reset link, until a new password is set
+  recovery: boolean;
+  finishRecovery: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -14,6 +17,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [recovery, setRecovery] = useState(openedFromRecoveryLink);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -21,8 +25,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session);
+      if (event === 'PASSWORD_RECOVERY') setRecovery(true);
     });
 
     return () => subscription.unsubscribe();
@@ -33,7 +38,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ session, user: session?.user ?? null, loading, signOut }}>
+    <AuthContext.Provider
+      value={{
+        session,
+        user: session?.user ?? null,
+        loading,
+        recovery,
+        finishRecovery: () => setRecovery(false),
+        signOut,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { supabase } from '../../lib/supabase';
 
 export default function AuthPage() {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -18,6 +18,15 @@ export default function AuthPage() {
     if (mode === 'login') {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) setError(error.message);
+    } else if (mode === 'forgot') {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin,
+      });
+      if (error) {
+        setError(error.message);
+      } else {
+        setMessage('Если такой адрес зарегистрирован, мы отправили на него ссылку для смены пароля.');
+      }
     } else {
       const { error } = await supabase.auth.signUp({
         email,
@@ -64,15 +73,17 @@ export default function AuthPage() {
             required
             className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-black transition-colors"
           />
-          <input
-            type="password"
-            placeholder="Пароль"
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            required
-            minLength={6}
-            className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-black transition-colors"
-          />
+          {mode !== 'forgot' && (
+            <input
+              type="password"
+              placeholder="Пароль"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              required
+              minLength={6}
+              className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-black transition-colors"
+            />
+          )}
 
           {error && <p className="text-red-500 text-sm text-center">{error}</p>}
           {message && <p className="text-green-600 text-sm text-center">{message}</p>}
@@ -82,9 +93,30 @@ export default function AuthPage() {
             disabled={loading}
             className="w-full rounded-xl bg-black text-white py-3 text-sm font-medium disabled:opacity-50 transition-opacity"
           >
-            {loading ? 'Загрузка...' : mode === 'login' ? 'Войти' : 'Зарегистрироваться'}
+            {loading
+              ? 'Загрузка...'
+              : mode === 'login' ? 'Войти' : mode === 'forgot' ? 'Отправить ссылку' : 'Зарегистрироваться'}
           </button>
         </form>
+
+        {mode === 'login' && (
+          <button
+            type="button"
+            onClick={() => { setMode('forgot'); setError(null); setMessage(null); }}
+            className="w-full mt-4 text-sm text-gray-500 hover:text-black transition-colors"
+          >
+            Забыли пароль?
+          </button>
+        )}
+        {mode === 'forgot' && (
+          <button
+            type="button"
+            onClick={() => { setMode('login'); setError(null); setMessage(null); }}
+            className="w-full mt-4 text-sm text-gray-500 hover:text-black transition-colors"
+          >
+            Вернуться ко входу
+          </button>
+        )}
       </div>
     </div>
   );

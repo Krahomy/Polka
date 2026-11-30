@@ -1,10 +1,14 @@
+import { useState } from 'react';
+import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { useBooksContext } from '../context/BooksContext';
 import { BottomNav } from '../components/BottomNav';
+import { NewPasswordForm } from '../components/NewPasswordForm';
 
 export default function ProfilePage() {
   const { user, signOut } = useAuth();
   const { books } = useBooksContext();
+  const [changingPassword, setChangingPassword] = useState(false);
 
   const email = user?.email ?? '';
   const initials = email.charAt(0).toUpperCase();
@@ -43,6 +47,32 @@ export default function ProfilePage() {
             <p className="text-xs text-gray-500 mt-1 leading-snug">Хочу прочитать</p>
           </div>
         </div>
+
+        {/* Change password */}
+        {changingPassword ? (
+          <div className="mb-3">
+            <NewPasswordForm
+              submitLabel="Сохранить пароль"
+              onDone={() => {
+                toast.success('Пароль изменён');
+                setChangingPassword(false);
+              }}
+            />
+            <button
+              onClick={() => setChangingPassword(false)}
+              className="w-full mt-3 text-sm text-gray-500 hover:text-black transition-colors"
+            >
+              Отмена
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={() => setChangingPassword(true)}
+            className="w-full py-3 mb-3 rounded-xl border border-gray-300 text-sm text-gray-600 hover:bg-gray-100 transition-colors"
+          >
+            Сменить пароль
+          </button>
+        )}
 
         {/* Sign out */}
         <button

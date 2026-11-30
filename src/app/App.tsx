@@ -4,11 +4,12 @@ import { router } from './routes';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { BooksProvider } from './context/BooksContext';
 import AuthPage from './pages/AuthPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 import SpineSymbols from './components/SpineSymbols';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
 function AppContent() {
-  const { session, loading } = useAuth();
+  const { session, loading, recovery } = useAuth();
 
   if (loading) {
     return (
@@ -20,6 +21,10 @@ function AppContent() {
 
   if (!session) {
     return <AuthPage />;
+  }
+
+  if (recovery) {
+    return <ResetPasswordPage />;
   }
 
   return (
