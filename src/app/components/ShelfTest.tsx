@@ -22,6 +22,9 @@ const TEST_MAX_SPINE_HEIGHT = 220;
 // Shortest spine (px); a wide min..max range makes heights vary more
 const TEST_MIN_SPINE_HEIGHT = 150;
 
+// Finger travel (px) up or down after which a touch counts as page scrolling, not a tap
+const TEST_PAGE_SCROLL_THRESHOLD = 8;
+
 // Room below the board, inside the scroll area, for the shelf's shadow (px)
 const TEST_SHELF_SHADOW_ROOM = 64;
 
@@ -101,6 +104,9 @@ export function ShelfTest() {
   const lastScrollLeftRef = useRef(0);
   const scrollCooldownRef = useRef(false);
   const isTouchDeviceRef = useRef(false);
+  // Where the current touch started; a mostly vertical move means the page is being scrolled
+  const touchStartPointRef = useRef<{ x: number; y: number } | null>(null);
+  const isPageScrollRef = useRef(false);
 
   const audioContextRef = useRef<AudioContext | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -144,12 +150,32 @@ export function ShelfTest() {
     playClickSound();
   };
 
+  const handleShelfTouchStart = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    touchStartPointRef.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+    isPageScrollRef.current = false;
+  };
+
   const handleTouchMove = (e: React.TouchEvent) => {
+    if (isPageScrollRef.current) return;
     if (isScrollingRef.current || scrollCooldownRef.current) return;
 
     if (e.touches.length === 0) return;
 
     const touch = e.touches[0];
+
+    // Swipe up/down: the page scrolls, so lower the book and ignore the rest of this touch
+    const start = touchStartPointRef.current;
+    if (start) {
+      const dx = Math.abs(touch.clientX - start.x);
+      const dy = Math.abs(touch.clientY - start.y);
+      if (dy > TEST_PAGE_SCROLL_THRESHOLD && dy > dx) {
+        isPageScrollRef.current = true;
+        setTouchedBookId(null);
+        return;
+      }
+    }
+
     const element = document.elementFromPoint(touch.clientX, touch.clientY);
 
     if (element) {
@@ -173,6 +199,8 @@ export function ShelfTest() {
   };
 
   const handleTouchEnd = () => {
+    touchStartPointRef.current = null;
+    isPageScrollRef.current = false;
     if (!isScrollingRef.current && !scrollCooldownRef.current) {
       setTouchedBookId(null);
     }
@@ -342,13 +370,14 @@ export function ShelfTest() {
         ref={scrollContainerRef}
         onClick={() => setDecorSelected(false)}
         className="overflow-x-auto [&::-webkit-scrollbar]:hidden z-20 relative min-h-[285px]"
+        onTouchStart={handleShelfTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchEnd}
         style={{
           // Scrollbar hidden; the shelf is scrolled by swiping
           scrollbarWidth: 'none',
-          // Vertical swipes still scroll the page outside the books (board and shadow strip)
+          // Vertical swipes anywhere on the shelf scroll the page
           touchAction: 'pan-x pan-y',
           overflowY: 'hidden',
           // The scroll area also holds the shadow below the board; pull following content back up
@@ -367,7 +396,7 @@ export function ShelfTest() {
         >
         <div
           className="flex items-end justify-start space-x-[2px] perspective-[1000px] min-h-[285px] pl-4"
-          style={{ touchAction: 'pan-x' }}
+          style={{ touchAction: 'pan-x pan-y' }}
         >
           {finishedBooks.map((book, index) => {
             const isFirstBook = index === 0;
@@ -411,7 +440,7 @@ export function ShelfTest() {
                   // Lean on the bottom corner on the side of the tilt, so the other corner lifts instead of sinking into the board
                   transformOrigin: tilt > 0 ? 'bottom right' : tilt < 0 ? 'bottom left' : 'bottom center',
                   pointerEvents: isScrolling ? 'none' : 'auto',
-                  touchAction: 'pan-x',
+                  touchAction: 'pan-x pan-y',
                   flexShrink: 0,
                   backgroundColor: `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`,
                 }}
@@ -478,7 +507,7 @@ export function ShelfTest() {
           <div
             data-decor
             className="relative z-[25] flex-shrink-0 cursor-pointer"
-            style={{ marginLeft: DEFAULT_DECOR.gapLeft, width: decorW, height: decorH, touchAction: 'pan-x' }}
+            style={{ marginLeft: DEFAULT_DECOR.gapLeft, width: decorW, height: decorH, touchAction: 'pan-x pan-y' }}
             onClick={(e) => { e.stopPropagation(); setDecorSelected((v) => !v); }}
           >
             {/* Rounded bottom sinks below the board's top line and is clipped there */}
