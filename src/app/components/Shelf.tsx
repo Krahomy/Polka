@@ -3,10 +3,12 @@ import { motion } from 'motion/react';
 import { Settings } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { loadShadowOpacity, loadShelfImage, loadDefaultShelfImage, STORAGE_KEY_SETTINGS } from './bookData';
+import type { Book } from './bookData';
 import { useBooksContext } from '../context/BooksContext';
 import { useAuth } from '../context/AuthContext';
 import { buildSpineSVG, spineWidth, spineFinish, titleToRgb, applyColorSettings } from '../../lib/spineGenerator';
 import { extractColor, applyNoise } from '../../lib/colorExtractor';
+import { currentYear, finishedInYear } from '../../lib/bookYears';
 
 const SPINE_COLOR_CACHE_KEY = 'spine-color-cache';
 
@@ -85,11 +87,19 @@ function persistColor(bookId: number, rgb: [number, number, number]) {
   } catch { /* ignore */ }
 }
 
-export function Shelf() {
+interface ShelfProps {
+  // Archive shelf of a past year: these books only, no settings button and no decor
+  books?: Book[];
+}
+
+export function Shelf({ books: archiveBooks }: ShelfProps = {}) {
   const navigate = useNavigate();
-  const { books } = useBooksContext();
+  const { books: allBooks } = useBooksContext();
   const { user } = useAuth();
-  const isOwner = user?.email === 'anis@hey.com' || user?.email === 'anis.sherzodov@gmail.com';
+  const isArchive = archiveBooks !== undefined;
+  const isOwner = !isArchive && (user?.email === 'anis@hey.com' || user?.email === 'anis.sherzodov@gmail.com');
+  // The main shelf holds this year's books only; it starts empty on January 1
+  const books = archiveBooks ?? finishedInYear(allBooks, currentYear());
 
   const [shadowOpacity, setShadowOpacity] = useState<number>(() => loadShadowOpacity());
   const [customShelfImage, setCustomShelfImage] = useState<string | null>(() => loadShelfImage());
@@ -283,8 +293,7 @@ export function Shelf() {
     return Math.round(Math.min(Math.max(h, MIN_SPINE_HEIGHT), MAX_SPINE_HEIGHT));
   };
 
-  const finishedBooks = books.filter((book) => book.status === 'Finished')
-    .sort((a, b) => (a.finishedAt ?? 0) - (b.finishedAt ?? 0));
+  const finishedBooks = books;
 
   useEffect(() => {
     finishedBooks.forEach(book => {
@@ -309,7 +318,7 @@ export function Shelf() {
   // Decor object at the end of the shelf; never taller than the tallest spine
   const decorH = clampDecorHeight(decorHeight);
   const decor = DECOR_ITEMS.find((d) => d.id === decorId) ?? DECOR_ITEMS[0];
-  const decorW = Math.round(decorH * decor.aspect);
+  const decorW = isArchive ? 0 : Math.round(decorH * decor.aspect);
   const chooseDecor = (id: string) => {
     setDecorId(id);
     try { localStorage.setItem(DECOR_CHOICE_KEY, id); } catch { /* ignore */ }
@@ -321,7 +330,7 @@ export function Shelf() {
   };
 
   const bufferSpace = 100;
-  const shelfWidth = totalBooksWidth + DEFAULT_DECOR.gapLeft + decorW + bufferSpace;
+  const shelfWidth = totalBooksWidth + (isArchive ? 0 : DEFAULT_DECOR.gapLeft + decorW) + bufferSpace;
 
   // Effective tilts: adjacent books must not lean the same way.
   // When conflict detected, choose between 0 and opposite direction deterministically by book.id.
@@ -341,7 +350,7 @@ export function Shelf() {
   }
 
   return (
-    <div className="relative w-full pt-12 shadow-sm bg-[#f8f8f8]">
+    <div className={`relative w-full shadow-sm bg-[#f8f8f8] ${isArchive ? 'pt-4' : 'pt-12'}`}>
 
       {/* Configuration Button */}
       {isOwner && (
@@ -494,7 +503,7 @@ export function Shelf() {
           })}
 
           {/* Decor object (template: potted plant / figurine), stands after the last book */}
-          <div
+          {!isArchive && <div
             data-decor
             className="relative z-[25] flex-shrink-0 cursor-pointer"
             style={{ marginLeft: DEFAULT_DECOR.gapLeft, width: decorW, height: decorH, touchAction: 'pan-x' }}
@@ -559,7 +568,7 @@ export function Shelf() {
                 </button>
               </div>
             )}
-          </div>
+          </div>}
         </div>
 
         {/* Shelf Board */}

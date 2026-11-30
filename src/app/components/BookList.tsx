@@ -4,6 +4,7 @@ import { ImageWithFallback } from './figma/ImageWithFallback';
 import type { Book } from './bookData';
 import { useBooksContext } from '../context/BooksContext';
 import { titleToRgb } from '../../lib/spineGenerator';
+import { getFinishedYear } from '../../lib/bookYears';
 
 function CoverPlaceholder({ title }: { title: string }) {
   const [r, g, b] = titleToRgb(title);
@@ -45,9 +46,13 @@ const getStatusStyles = (status?: string) => {
 interface BookListProps {
   title?: string;
   filter?: 'active' | 'finished';
+  // With filter="finished": only books finished in this year
+  year?: number;
+  // Compact variant for the archive: no heading, no bottom padding
+  embedded?: boolean;
 }
 
-export function BookList({ title = 'Хочу прочитать', filter = 'active' }: BookListProps) {
+export function BookList({ title = 'Хочу прочитать', filter = 'active', year, embedded = false }: BookListProps) {
   const { books, updateBook, deleteBook } = useBooksContext();
   const [openDropdownId, setOpenDropdownId] = useState<number | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -71,13 +76,15 @@ export function BookList({ title = 'Хочу прочитать', filter = 'acti
 
   const booksWithInfo = books.filter(book =>
     (book.title || book.author) &&
-    (filter === 'finished' ? book.status === 'Finished' : book.status !== 'Finished')
+    (filter === 'finished'
+      ? book.status === 'Finished' && (year === undefined || getFinishedYear(book) === year)
+      : book.status !== 'Finished')
   );
   const statusOptions: Array<'To Read' | 'Reading' | 'Finished'> = ['To Read', 'Reading', 'Finished'];
 
   return (
-    <div className="px-4 pb-24 bg-[#f8f8f8]">
-      <div className="text-center pt-6 pb-4 border-b border-gray-200/60">
+    <div className={`px-4 bg-[#f8f8f8] ${embedded ? 'pb-2' : 'pb-24'}`}>
+      {!embedded && <div className="text-center pt-6 pb-4 border-b border-gray-200/60">
         <div className="inline-block">
           <h2 className="text-gray-800 font-[Manrope] font-semibold tracking-[-0.01em] text-[22px]">{title}</h2>
           <img
@@ -88,7 +95,7 @@ export function BookList({ title = 'Хочу прочитать', filter = 'acti
             style={{ width: '100%', maxWidth: '190px', height: 'auto', opacity: 0.75 }}
           />
         </div>
-      </div>
+      </div>}
       <ul className="divide-y divide-gray-200/60">
         {booksWithInfo.map((book) => (
           <li

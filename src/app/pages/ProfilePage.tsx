@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useBooksContext } from '../context/BooksContext';
 import { BottomNav } from '../components/BottomNav';
 import { NewPasswordForm } from '../components/NewPasswordForm';
+import { currentYear, finishedInYear } from '../../lib/bookYears';
 
 export default function ProfilePage() {
   const { user, signOut } = useAuth();
@@ -13,7 +14,8 @@ export default function ProfilePage() {
   const email = user?.email ?? '';
   const initials = email.charAt(0).toUpperCase();
 
-  const finished = books.filter(b => b.status === 'Finished').length;
+  const thisYear = currentYear();
+  const finished = finishedInYear(books, thisYear).length;
   const reading = books.filter(b => b.status === 'Reading').length;
   const toRead = books.filter(b => b.status === 'To Read').length;
 
@@ -36,7 +38,7 @@ export default function ProfilePage() {
         <div className="grid grid-cols-3 gap-3 mb-10">
           <div className="bg-[#fff8ef] rounded-2xl p-4 text-center shadow-sm">
             <p className="text-3xl font-bold text-gray-800">{finished}</p>
-            <p className="text-xs text-gray-500 mt-1 leading-snug">Прочитано</p>
+            <p className="text-xs text-gray-500 mt-1 leading-snug">Прочитано в {thisYear}</p>
           </div>
           <div className="bg-[#fff8ef] rounded-2xl p-4 text-center shadow-sm">
             <p className="text-3xl font-bold text-gray-800">{reading}</p>
