@@ -13,9 +13,14 @@ type DbBook = {
   cover_image: string | null;
   tilt: number | null;
   status: string | null;
-  finished_at: number | null;
+  completed_at: string | null;
   pages: number | null;
 };
+
+// The app keeps dates as Unix time in ms; the database column is timestamptz
+function toTimestamp(ms: number | undefined): string | null {
+  return ms ? new Date(ms).toISOString() : null;
+}
 
 function dbToBook(db: DbBook): Book {
   return {
@@ -29,7 +34,7 @@ function dbToBook(db: DbBook): Book {
     coverImage: db.cover_image ?? undefined,
     tilt: db.tilt ?? 0,
     status: db.status as Book['status'],
-    finishedAt: db.finished_at ?? undefined,
+    finishedAt: db.completed_at ? Date.parse(db.completed_at) : undefined,
     pages: db.pages ?? undefined,
   };
 }
@@ -58,7 +63,7 @@ export async function insertBook(userId: string, book: Omit<Book, 'id'>): Promis
       cover_image: book.coverImage ?? null,
       tilt: book.tilt ?? 0,
       status: book.status ?? 'To Read',
-      finished_at: book.finishedAt ?? null,
+      completed_at: toTimestamp(book.finishedAt),
       pages: book.pages ?? null,
     })
     .select()
@@ -78,7 +83,7 @@ export async function updateBook(id: number, updates: Partial<Book>): Promise<vo
   if ('coverImage' in updates) dbUpdates.cover_image = updates.coverImage ?? null;
   if ('tilt' in updates) dbUpdates.tilt = updates.tilt ?? null;
   if ('status' in updates) dbUpdates.status = updates.status ?? null;
-  if ('finishedAt' in updates) dbUpdates.finished_at = updates.finishedAt ?? null;
+  if ('finishedAt' in updates) dbUpdates.completed_at = toTimestamp(updates.finishedAt);
   if ('pages' in updates) dbUpdates.pages = updates.pages ?? null;
 
   const { error } = await supabase.from('books').update(dbUpdates).eq('id', id);

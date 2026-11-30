@@ -49,7 +49,7 @@ CREATE TABLE public.books (
   tilt        integer DEFAULT 0,
   status      text DEFAULT 'To Read'
               CONSTRAINT books_status_check CHECK (status IN ('To Read', 'Reading', 'Finished')),
-  finished_at bigint,                                -- Unix time in ms
+  completed_at timestamptz,                         -- when the book was finished
   created_at  timestamptz DEFAULT now(),
   pages       integer
 );
