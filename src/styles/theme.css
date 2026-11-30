@@ -158,6 +158,15 @@
     touch-action: auto;
   }
 
+  /* iOS zooms the page when a field with text under 16px gets focus, and doesn't zoom back */
+  @media (pointer: coarse) {
+    input,
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+  }
+
   html {
     font-size: var(--font-size);
     height: 100%;
