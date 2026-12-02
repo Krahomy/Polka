@@ -6,8 +6,16 @@ import { useNavigate } from 'react-router';
 import type { Book } from '../components/bookData';
 import { loadShadowOpacity, saveShadowOpacity, loadShelfImage, saveShelfImage, saveDefaultShelfImage } from '../components/bookData';
 import { useBooksContext } from '../context/BooksContext';
+import { useAuth, isOwner } from '../context/AuthContext';
+import NotFoundPage from './NotFoundPage';
 
+// Technical settings are for the owner only; everyone else gets the 404 page
 export default function ConfigPage() {
+  const { user } = useAuth();
+  return isOwner(user) ? <ConfigPageContent /> : <NotFoundPage />;
+}
+
+function ConfigPageContent() {
   const navigate = useNavigate();
   const { books, updateBook: ctxUpdateBook } = useBooksContext();
 
