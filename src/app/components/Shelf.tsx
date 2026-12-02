@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router';
 import { loadShadowOpacity, loadShelfImage, loadDefaultShelfImage, STORAGE_KEY_SETTINGS } from './bookData';
 import type { Book } from './bookData';
 import { useBooksContext } from '../context/BooksContext';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isOwner } from '../context/AuthContext';
 import { buildSpineSVG, spineWidth, spineFinish, titleToRgb, applyColorSettings } from '../../lib/spineGenerator';
 import { extractColor, applyNoise } from '../../lib/colorExtractor';
 import { currentYear, finishedInYear } from '../../lib/bookYears';
@@ -100,7 +100,7 @@ export function Shelf({ books: archiveBooks }: ShelfProps = {}) {
   const { books: allBooks } = useBooksContext();
   const { user } = useAuth();
   const isArchive = archiveBooks !== undefined;
-  const isOwner = !isArchive && (user?.email === 'anis@hey.com' || user?.email === 'anis.sherzodov@gmail.com');
+  const showSettings = !isArchive && isOwner(user);
   // The main shelf holds this year's books only; it starts empty on January 1
   const books = archiveBooks ?? finishedInYear(allBooks, currentYear());
 
@@ -381,7 +381,7 @@ export function Shelf({ books: archiveBooks }: ShelfProps = {}) {
     <div className={`relative w-full shadow-sm bg-[#f8f8f8] ${isArchive ? 'pt-4' : 'pt-12'}`}>
 
       {/* Configuration Button */}
-      {isOwner && (
+      {showSettings && (
         <div className="absolute top-2 right-2 z-50">
           <button
             onClick={() => navigate('/config')}
