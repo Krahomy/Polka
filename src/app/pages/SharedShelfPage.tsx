@@ -59,7 +59,7 @@ export default function SharedShelfPage({ token }: { token: string }) {
               </h1>
             </div>
           )}
-          <div className="inline-block max-w-full">
+          <div className={`inline-block max-w-full ${state.shelf.displayName ? 'mt-3' : ''}`}>
             {state.shelf.displayName ? (
               <p className="text-gray-600 font-[Manrope] font-medium text-[18px]">
                 Прочитано в {currentYear()}
