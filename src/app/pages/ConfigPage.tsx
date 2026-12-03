@@ -8,6 +8,7 @@ import { loadShadowOpacity, saveShadowOpacity, loadShelfImage, saveShelfImage, s
 import { useBooksContext } from '../context/BooksContext';
 import { useAuth, isOwner } from '../context/AuthContext';
 import NotFoundPage from './NotFoundPage';
+import { forgetSpineColor } from '../components/Shelf';
 
 // Technical settings are for the owner only; everyone else gets the 404 page
 export default function ConfigPage() {
@@ -94,7 +95,9 @@ function ConfigPageContent() {
     const file = event.target.files?.[0];
     if (file && selectedBookId !== null) {
       resizeImage(file, 400, 600, 0.7, (dataUrl) => {
-        updateBook(selectedBookId, { coverImage: dataUrl });
+        // The spine colour is taken again from the new cover
+        forgetSpineColor(selectedBookId);
+        updateBook(selectedBookId, { coverImage: dataUrl, spineRgb: undefined });
         toast.success("Cover image updated!");
       });
     }

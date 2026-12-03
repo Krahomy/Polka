@@ -1,4 +1,4 @@
-type RGB = [number, number, number];
+export type RGB = [number, number, number];
 
 const NOISE_STRENGTH = 6;
 
@@ -72,4 +72,13 @@ export function applyNoise(ctx: CanvasRenderingContext2D, w: number, h: number):
     data[i + 3] = alpha;
   }
   ctx.putImageData(imageData, 0, 0);
+}
+
+export function rgbToHex([r, g, b]: RGB): string {
+  return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+}
+
+export function hexToRgb(hex: string): RGB | null {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : null;
 }

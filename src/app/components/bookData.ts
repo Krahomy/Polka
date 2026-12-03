@@ -18,6 +18,8 @@ export interface Book {
   status?: 'To Read' | 'Reading' | 'Finished';
   finishedAt?: number;
   pages?: number;
+  // Spine colour taken from the cover, '#rrggbb'; saved so a shared shelf looks the same
+  spineRgb?: string;
 }
 
 export const STORAGE_KEY_SETTINGS = 'shelf-settings';

@@ -51,7 +51,8 @@ CREATE TABLE public.books (
               CONSTRAINT books_status_check CHECK (status IN ('To Read', 'Reading', 'Finished')),
   completed_at timestamptz,                         -- when the book was finished
   created_at  timestamptz DEFAULT now(),
-  pages       integer
+  pages       integer,
+  spine_rgb   text                                   -- spine colour from the cover, '#rrggbb'
 );
 ALTER TABLE public.books OWNER TO postgres;
 
@@ -65,5 +66,43 @@ CREATE POLICY "Users can manage their own books" ON public.books
 
 GRANT ALL ON public.books TO anon, authenticated, service_role;
 GRANT ALL ON SEQUENCE public.books_id_seq TO anon, authenticated, service_role;
+
+-- Shelf settings and the share link, one row per user
+CREATE TABLE public.shelves (
+  user_id      uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  share_token  text UNIQUE,                         -- NULL = link is off
+  decor_id     text,
+  decor_height integer,
+  updated_at   timestamptz DEFAULT now()
+);
+ALTER TABLE public.shelves OWNER TO postgres;
+ALTER TABLE public.shelves ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Users manage their own shelf" ON public.shelves
+  FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+GRANT SELECT, INSERT, UPDATE ON public.shelves TO authenticated;
+
+-- A shared shelf by its link: finished books only, no owner data
+CREATE FUNCTION public.get_shared_shelf(p_token text) RETURNS json
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path TO 'public'
+AS $$
+  SELECT json_build_object(
+    'decor_id', s.decor_id,
+    'decor_height', s.decor_height,
+    'books', COALESCE((
+      SELECT json_agg(json_build_object(
+        'id', b.id, 'title', b.title, 'author', b.author, 'height', b.height,
+        'pages', b.pages, 'tilt', b.tilt, 'status', b.status, 'spine_rgb', b.spine_rgb,
+        -- the cover is needed only while the spine colour isn't saved (covers can be big data URLs)
+        'cover_image', CASE WHEN b.spine_rgb IS NULL THEN b.cover_image END,
+        'completed_at', b.completed_at) ORDER BY b.id)
+      FROM public.books b
+      WHERE b.user_id = s.user_id AND b.status = 'Finished'), '[]'::json))
+  FROM public.shelves s
+  WHERE p_token IS NOT NULL AND s.share_token = p_token;
+$$;
+ALTER FUNCTION public.get_shared_shelf(text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.get_shared_shelf(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_shared_shelf(text) TO anon, authenticated;
 
 COMMIT;
