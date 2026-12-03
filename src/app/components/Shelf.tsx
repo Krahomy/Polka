@@ -258,6 +258,8 @@ interface ShelfViewProps {
   onOpenConfig?: () => void;
   // Called once per book whose spine colour came from this device, not from the database
   onColorResolved?: (bookId: number, rgb: RGB) => void;
+  // Tap on a spine (not a swipe)
+  onBookClick?: (book: Book) => void;
 }
 
 // Draws a shelf from the given data only, so a shared shelf looks the same as the owner's
@@ -269,6 +271,7 @@ export function ShelfView({
   onShare,
   onOpenConfig,
   onColorResolved,
+  onBookClick,
 }: ShelfViewProps) {
   const [shadowOpacity, setShadowOpacity] = useState<number>(() => loadShadowOpacity());
   const [customShelfImage, setCustomShelfImage] = useState<string | null>(() => loadShelfImage());
@@ -639,6 +642,7 @@ export function ShelfView({
                 data-book-id={book.id}
                 onMouseEnter={!isScrolling ? playClickSound : undefined}
                 onTouchStart={() => handleTouchStart(book.id)}
+                onClick={onBookClick ? () => onBookClick(book) : undefined}
                 className="relative rounded-[2px] group cursor-pointer overflow-hidden"
                 style={{
                   width: widthPx,

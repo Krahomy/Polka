@@ -1,10 +1,18 @@
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { ShelfView } from '../components/Shelf';
 import SpineSymbols from '../components/SpineSymbols';
 import { ProfileIcon } from '../components/Avatar';
 import { fetchSharedShelf } from '../../lib/supabaseShelf';
 import type { SharedShelf } from '../../lib/supabaseShelf';
 import { currentYear, finishedInYear } from '../../lib/bookYears';
+import type { Book } from '../components/bookData';
+import { SharedBookCard } from '../components/SharedBookCard';
+import { useAuth } from '../context/AuthContext';
+import { newBookLook } from '../context/BooksContext';
+import { fetchUserBooks, insertBook } from '../../lib/supabaseBooks';
+import { savePendingBook, hasBook } from '../../lib/pendingBook';
+import type { PendingBook } from '../../lib/pendingBook';
 
 type LoadState =
   | { status: 'loading' }
@@ -15,6 +23,35 @@ type LoadState =
 // Someone's shelf opened by link: same look as the owner's, nothing can be changed
 export default function SharedShelfPage({ token }: { token: string }) {
   const [state, setState] = useState<LoadState>({ status: 'loading' });
+  const { user } = useAuth();
+  const [selectedBook, setSelectedBook] = useState<Book | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  // Signed in: straight to "Хочу прочитать". Otherwise the book waits on this device
+  // and is added after sign-up or sign-in (BooksProvider picks it up).
+  async function wantToRead(book: Book) {
+    const wanted: PendingBook = { title: book.title, author: book.author, coverImage: book.coverImage, pages: book.pages };
+    if (!user) {
+      savePendingBook(wanted);
+      window.location.href = '/?signup';
+      return;
+    }
+    setAdding(true);
+    try {
+      if (hasBook(await fetchUserBooks(user.id), wanted)) {
+        toast('Эта книга уже есть у вас');
+      } else {
+        await insertBook(user.id, { ...wanted, pages: wanted.pages ?? 300, ...newBookLook(), status: 'To Read' });
+        toast.success('Добавлено в «Хочу прочитать»');
+      }
+      setSelectedBook(null);
+    } catch (e) {
+      console.error(e);
+      toast.error('Не удалось добавить книгу');
+    } finally {
+      setAdding(false);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -48,6 +85,14 @@ export default function SharedShelfPage({ token }: { token: string }) {
   return (
     <div className="min-h-screen bg-[#F8F8F8] text-gray-900 font-sans pb-16">
       <SpineSymbols />
+      {selectedBook && (
+        <SharedBookCard
+          book={selectedBook}
+          adding={adding}
+          onWant={() => wantToRead(selectedBook)}
+          onClose={() => setSelectedBook(null)}
+        />
+      )}
       <section className="bg-[#F8F8F8]">
         {/* Owner's nickname, then what the shelf is: no grammar to get wrong with any nickname */}
         <div className="text-center pt-3 pb-4 px-4 bg-[#F8F8F8]">
@@ -80,6 +125,7 @@ export default function SharedShelfPage({ token }: { token: string }) {
         </div>
         <ShelfView
           books={books}
+          onBookClick={setSelectedBook}
           decor={{ id: state.shelf.decorId, height: state.shelf.decorHeight }}
         />
       </section>
