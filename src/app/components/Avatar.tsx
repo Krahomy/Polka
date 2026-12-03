@@ -9,14 +9,14 @@ export function Avatar({ name, className }: { name: string; className: string })
   );
 }
 
-// Generic person silhouette, for someone else's shelf: lime green #c9de5b
+// Generic person silhouette, for someone else's shelf: the green of the add button (#01934f)
 export function ProfileIcon({ className }: { className: string }) {
   return (
     <svg viewBox="0 0 40 40" aria-hidden="true" className={`shrink-0 drop-shadow-sm ${className}`}>
       <defs>
         <linearGradient id="profile-icon-bg" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#c9de5b" />
-          <stop offset="1" stopColor="#c9de5b" />
+          <stop offset="0" stopColor="#01934f" />
+          <stop offset="1" stopColor="#01934f" />
         </linearGradient>
         <clipPath id="profile-icon-clip">
           <circle cx="20" cy="20" r="20" />
@@ -24,8 +24,8 @@ export function ProfileIcon({ className }: { className: string }) {
       </defs>
       <g clipPath="url(#profile-icon-clip)">
         <rect width="40" height="40" fill="url(#profile-icon-bg)" />
-        <circle cx="20" cy="15.5" r="7" fill="#fff8ef" />
-        <ellipse cx="20" cy="38" rx="14" ry="11" fill="#fff8ef" />
+        <circle cx="20" cy="15.5" r="7" fill="#ffffff" />
+        <ellipse cx="20" cy="38" rx="14" ry="11" fill="#ffffff" />
       </g>
     </svg>
   );

@@ -99,8 +99,8 @@ function OwnShelfLink() {
   return (
     <a
       href="/?signup"
-      className="inline-block rounded-full px-8 py-3.5 font-[Manrope] font-semibold text-[17px] text-[#2f3a10] shadow-md transition-transform active:scale-[0.97] hover:shadow-lg"
-      style={{ background: '#c9de5b' }}
+      className="inline-block rounded-full px-8 py-3.5 font-[Manrope] font-semibold text-[17px] text-white shadow-md transition-transform active:scale-[0.97] hover:shadow-lg"
+      style={{ background: '#01934f' }}
     >
       Собрать свою полку
     </a>
