@@ -8,3 +8,19 @@ export function Avatar({ name, className }: { name: string; className: string })
     </div>
   );
 }
+
+// Generic person silhouette, for someone else's shelf
+export function ProfileIcon({ className }: { className: string }) {
+  return (
+    <svg viewBox="0 0 40 40" aria-hidden="true" className={`shrink-0 ${className}`}>
+      <clipPath id="profile-icon-clip">
+        <circle cx="20" cy="20" r="20" />
+      </clipPath>
+      <g clipPath="url(#profile-icon-clip)">
+        <rect width="40" height="40" fill="#d1d5db" />
+        <circle cx="20" cy="15.5" r="7" fill="#ffffff" />
+        <ellipse cx="20" cy="38" rx="14" ry="11" fill="#ffffff" />
+      </g>
+    </svg>
+  );
+}
