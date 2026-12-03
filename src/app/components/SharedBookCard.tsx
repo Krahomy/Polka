@@ -35,7 +35,7 @@ export function SharedBookCard({ book, adding, onWant, onClose }: SharedBookCard
           className="mt-6 w-full rounded-full py-3.5 font-[Manrope] font-semibold text-[16px] text-white shadow-md transition-transform active:scale-[0.97] disabled:opacity-60"
           style={{ background: '#01934f' }}
         >
-          Хочу прочитать тоже
+          Тоже хочу прочитать
         </button>
       </div>
     </div>
