@@ -1,4 +1,21 @@
 import type { Book } from './bookData';
+import { titleToRgb, applyColorSettings } from '../../lib/spineGenerator';
+import { hexToRgb } from '../../lib/colorExtractor';
+
+// Stand-in cover for a book without one: the spine's colour (same rule as on the shelf) and the title
+function DummyCover({ book }: { book: Book }) {
+  const [r, g, b] = applyColorSettings(...((book.spineRgb && hexToRgb(book.spineRgb)) || titleToRgb(book.title)));
+  const light = r * 0.299 + g * 0.587 + b * 0.114 > 160;
+  return (
+    <div
+      className="w-20 h-28 shrink-0 rounded-md shadow-md flex flex-col justify-between overflow-hidden p-2"
+      style={{ backgroundColor: `rgb(${r},${g},${b})`, color: light ? '#2b2b2b' : '#fff8ef' }}
+    >
+      <p className="font-[Manrope] font-semibold text-[10px] leading-tight line-clamp-5 break-words">{book.title}</p>
+      {book.author && <p className="text-[8px] leading-tight opacity-80 line-clamp-2">{book.author}</p>}
+    </div>
+  );
+}
 
 interface SharedBookCardProps {
   book: Book;
@@ -16,12 +33,14 @@ export function SharedBookCard({ book, adding, onWant, onClose }: SharedBookCard
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex gap-4">
-          {book.coverImage && (
+          {book.coverImage ? (
             <img
               src={book.coverImage}
               alt=""
               className="w-20 h-28 shrink-0 rounded-md object-cover shadow-md"
             />
+          ) : (
+            <DummyCover book={book} />
           )}
           <div className="min-w-0">
             <h2 className="font-[Manrope] font-semibold text-lg leading-snug text-gray-800 break-words">{book.title}</h2>
