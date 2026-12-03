@@ -126,21 +126,21 @@ function useShelfSettings(userId: string | null) {
   return { decor, changeDecor, share, setShare };
 }
 
-// Sent along with the link, so the friend sees whose shelf it is even with an unfamiliar nickname
-const SHARE_TEXT = 'Моя книжная полка';
+// Only a title goes with the link: "Copy" in the share sheet then copies the bare link
+const SHARE_TITLE = 'Моя книжная полка';
 
 // Opens the phone's share sheet, or copies the link where there is none.
 // Must run right inside a tap: Safari refuses to share after an await.
 function openShareSheet(url: string) {
   if (navigator.share) {
-    navigator.share({ title: 'Моя полка', text: SHARE_TEXT, url }).catch((e: Error) => {
+    navigator.share({ title: SHARE_TITLE, url }).catch((e: Error) => {
       // Closing the share sheet is not an error
       if (e.name === 'AbortError') return;
       console.error(e);
       toast.error('Не удалось поделиться полкой');
     });
   } else {
-    navigator.clipboard.writeText(`${SHARE_TEXT}: ${url}`)
+    navigator.clipboard.writeText(url)
       .then(() => toast.success('Ссылка скопирована'))
       .catch((e) => { console.error(e); toast.error('Не удалось скопировать ссылку'); });
   }
