@@ -640,7 +640,8 @@ export function ShelfView({
               <motion.div
                 key={book.id}
                 data-book-id={book.id}
-                onMouseEnter={!isScrolling ? playClickSound : undefined}
+                // After a tap iOS also fires mouseenter on clickable spines; the touch already played the sound
+                onMouseEnter={() => { if (!isScrolling && !isTouchDeviceRef.current) playClickSound(); }}
                 onTouchStart={() => handleTouchStart(book.id)}
                 onClick={onBookClick ? () => onBookClick(book) : undefined}
                 className="relative rounded-[2px] group cursor-pointer overflow-hidden"
