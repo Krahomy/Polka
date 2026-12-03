@@ -9,14 +9,14 @@ export function Avatar({ name, className }: { name: string; className: string })
   );
 }
 
-// Generic person silhouette, for someone else's shelf: warm terracotta that goes with the wooden board
+// Generic person silhouette, for someone else's shelf: soft sage green
 export function ProfileIcon({ className }: { className: string }) {
   return (
     <svg viewBox="0 0 40 40" aria-hidden="true" className={`shrink-0 drop-shadow-sm ${className}`}>
       <defs>
         <linearGradient id="profile-icon-bg" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#e3a586" />
-          <stop offset="1" stopColor="#c0704f" />
+          <stop offset="0" stopColor="#aec3a6" />
+          <stop offset="1" stopColor="#7e9a78" />
         </linearGradient>
         <clipPath id="profile-icon-clip">
           <circle cx="20" cy="20" r="20" />
