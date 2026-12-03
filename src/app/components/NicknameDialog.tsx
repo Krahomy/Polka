@@ -8,7 +8,7 @@ interface NicknameDialogProps {
   onClose: () => void;
 }
 
-// Asks for the nickname shown above the shared shelf
+// Asks for the name or nickname shown above the shared shelf
 export function NicknameDialog({ initial = '', submitLabel, onSubmit, onClose }: NicknameDialogProps) {
   const [name, setName] = useState(initial);
   const trimmed = name.trim();
@@ -26,16 +26,16 @@ export function NicknameDialog({ initial = '', submitLabel, onSubmit, onClose }:
           if (trimmed) onSubmit(trimmed);
         }}
       >
-        <h2 className="font-[Manrope] font-semibold text-lg text-gray-800">Как подписать полку?</h2>
+        <h2 className="font-[Manrope] font-semibold text-lg text-gray-800">Как вас подписать?</h2>
         <p className="mt-1 text-sm text-gray-500">
-          Гости увидят ник над полкой
+          Имя или ник, по которому вас узнают друзья
         </p>
         <input
           autoFocus
           value={name}
           maxLength={DISPLAY_NAME_MAX}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Ник"
+          placeholder="Имя или ник"
           className="mt-4 w-full rounded-xl border border-gray-300 px-4 py-3 text-base outline-none focus:border-gray-500"
         />
         <div className="mt-4 flex gap-3">
