@@ -100,7 +100,7 @@ function OwnShelfLink() {
     <a
       href="/?signup"
       className="inline-block rounded-full px-8 py-3.5 font-[Manrope] font-semibold text-[17px] text-[#fff8ef] shadow-md transition-transform active:scale-[0.97] hover:shadow-lg"
-      style={{ background: 'linear-gradient(to bottom, #e3a586, #c0704f)' }}
+      style={{ background: 'linear-gradient(to bottom, #aec3a6, #7e9a78)' }}
     >
       Собрать свою полку
     </a>
