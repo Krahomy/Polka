@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ShelfView } from '../components/Shelf';
 import SpineSymbols from '../components/SpineSymbols';
-import { Avatar } from '../components/Avatar';
+import { ProfileIcon } from '../components/Avatar';
 import { fetchSharedShelf } from '../../lib/supabaseShelf';
 import type { SharedShelf } from '../../lib/supabaseShelf';
 import { currentYear, finishedInYear } from '../../lib/bookYears';
@@ -53,7 +53,7 @@ export default function SharedShelfPage({ token }: { token: string }) {
         <div className="text-center pt-3 pb-4 px-4 bg-[#F8F8F8]">
           {state.shelf.displayName && (
             <div className="flex items-center justify-center gap-2.5">
-              <Avatar name={state.shelf.displayName} className="w-9 h-9 text-base" />
+              <ProfileIcon className="w-9 h-9" />
               <h1 className="min-w-0 text-gray-800 font-[Manrope] font-semibold tracking-[-0.01em] text-[22px] break-words">
                 {state.shelf.displayName}
               </h1>
