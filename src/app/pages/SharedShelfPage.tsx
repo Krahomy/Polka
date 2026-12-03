@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ShelfView } from '../components/Shelf';
 import SpineSymbols from '../components/SpineSymbols';
+import { Avatar } from '../components/Avatar';
 import { fetchSharedShelf } from '../../lib/supabaseShelf';
 import type { SharedShelf } from '../../lib/supabaseShelf';
 import { currentYear, finishedInYear } from '../../lib/bookYears';
@@ -51,9 +52,12 @@ export default function SharedShelfPage({ token }: { token: string }) {
         {/* Owner's nickname, then what the shelf is: no grammar to get wrong with any nickname */}
         <div className="text-center pt-3 pb-4 px-4 bg-[#F8F8F8]">
           {state.shelf.displayName && (
-            <h1 className="text-gray-800 font-[Manrope] font-semibold tracking-[-0.01em] text-[22px] break-words">
-              {state.shelf.displayName}
-            </h1>
+            <div className="flex items-center justify-center gap-2.5">
+              <Avatar name={state.shelf.displayName} className="w-9 h-9 text-base" />
+              <h1 className="min-w-0 text-gray-800 font-[Manrope] font-semibold tracking-[-0.01em] text-[22px] break-words">
+                {state.shelf.displayName}
+              </h1>
+            </div>
           )}
           <div className="inline-block max-w-full">
             {state.shelf.displayName ? (

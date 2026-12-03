@@ -7,6 +7,7 @@ import { NewPasswordForm } from '../components/NewPasswordForm';
 import { currentYear, finishedInYear } from '../../lib/bookYears';
 import { fetchShelf, saveShelf } from '../../lib/supabaseShelf';
 import { NicknameDialog } from '../components/NicknameDialog';
+import { Avatar } from '../components/Avatar';
 
 export default function ProfilePage() {
   const { user, signOut } = useAuth();
@@ -39,7 +40,6 @@ export default function ProfilePage() {
   }
 
   const email = user?.email ?? '';
-  const initials = email.charAt(0).toUpperCase();
 
   const thisYear = currentYear();
   const finished = finishedInYear(books, thisYear).length;
@@ -52,9 +52,8 @@ export default function ProfilePage() {
 
         {/* Avatar + Email */}
         <div className="flex flex-col items-center mb-10">
-          <div className="w-20 h-20 rounded-full bg-[#3b3b3b] flex items-center justify-center mb-4 shadow-md">
-            <span className="text-white text-3xl font-semibold font-[Open_Sans]">{initials}</span>
-          </div>
+          {/* Same letter as guests see on the shared shelf */}
+          <Avatar name={displayName || email} className="w-20 h-20 mb-4 text-3xl" />
           {displayName && <p className="text-lg font-semibold text-gray-800 mb-1">{displayName}</p>}
           <p className="text-sm text-gray-500">{email}</p>
           {displayName !== undefined && (
