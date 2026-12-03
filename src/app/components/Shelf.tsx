@@ -127,7 +127,7 @@ function useShelfSettings(userId: string | null) {
 }
 
 // Sent along with the link, so the friend sees whose shelf it is even with an unfamiliar nickname
-const SHARE_TEXT = 'Моя книжная полка в Polka';
+const SHARE_TEXT = 'Моя книжная полка';
 
 // Opens the phone's share sheet, or copies the link where there is none.
 // Must run right inside a tap: Safari refuses to share after an await.
