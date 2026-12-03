@@ -2,7 +2,10 @@ import React, { useState } from 'react';
 import { supabase } from '../../lib/supabase';
 
 export default function AuthPage() {
-  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
+  // "Собрать свою полку" on a shared shelf links to /?signup
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(
+    () => (new URLSearchParams(window.location.search).has('signup') ? 'register' : 'login'),
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
