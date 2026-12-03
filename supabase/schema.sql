@@ -71,6 +71,8 @@ GRANT ALL ON SEQUENCE public.books_id_seq TO anon, authenticated, service_role;
 CREATE TABLE public.shelves (
   user_id      uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   share_token  text UNIQUE,                         -- NULL = link is off
+  display_name text                                  -- nickname on the shared shelf
+               CONSTRAINT shelves_display_name_check CHECK (char_length(display_name) BETWEEN 1 AND 30),
   decor_id     text,
   decor_height integer,
   updated_at   timestamptz DEFAULT now()
@@ -87,6 +89,7 @@ CREATE FUNCTION public.get_shared_shelf(p_token text) RETURNS json
   SET search_path TO 'public'
 AS $$
   SELECT json_build_object(
+    'display_name', s.display_name,
     'decor_id', s.decor_id,
     'decor_height', s.decor_height,
     'books', COALESCE((
