@@ -15,7 +15,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 // Owner's accounts: they get the shelf settings button and the /config page
-const OWNER_EMAILS = ['anis@hey.com', 'anis.sherzodov@gmail.com'];
+const OWNER_EMAILS = ['anis@hey.com'];
 
 export function isOwner(user: User | null): boolean {
   return !!user?.email && OWNER_EMAILS.includes(user.email);

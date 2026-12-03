@@ -1,0 +1,87 @@
+import { useEffect, useState } from 'react';
+import { ShelfView } from '../components/Shelf';
+import SpineSymbols from '../components/SpineSymbols';
+import { fetchSharedShelf } from '../../lib/supabaseShelf';
+import type { SharedShelf } from '../../lib/supabaseShelf';
+import { currentYear, finishedInYear } from '../../lib/bookYears';
+
+type LoadState =
+  | { status: 'loading' }
+  | { status: 'missing' }
+  | { status: 'error' }
+  | { status: 'ready'; shelf: SharedShelf };
+
+// Someone's shelf opened by link: same look as the owner's, nothing can be changed
+export default function SharedShelfPage({ token }: { token: string }) {
+  const [state, setState] = useState<LoadState>({ status: 'loading' });
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchSharedShelf(token)
+      .then((shelf) => {
+        if (!cancelled) setState(shelf ? { status: 'ready', shelf } : { status: 'missing' });
+      })
+      .catch((e) => {
+        console.error(e);
+        if (!cancelled) setState({ status: 'error' });
+      });
+    return () => { cancelled = true; };
+  }, [token]);
+
+  if (state.status !== 'ready') {
+    const message = state.status === 'loading'
+      ? 'Загрузка...'
+      : state.status === 'missing'
+        ? 'Ссылка недействительна: владелец её отключил или в ней ошибка'
+        : 'Не удалось загрузить полку. Попробуйте обновить страницу';
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-6 bg-[#F8F8F8] px-8 text-center">
+        <p className="text-gray-400 text-sm">{message}</p>
+        {state.status !== 'loading' && <OwnShelfLink />}
+      </div>
+    );
+  }
+
+  const books = finishedInYear(state.shelf.books, currentYear());
+
+  return (
+    <div className="min-h-screen bg-[#F8F8F8] text-gray-900 font-sans pb-16">
+      <SpineSymbols />
+      <section className="bg-[#F8F8F8]">
+        <div className="text-center pt-3 pb-4 bg-[#F8F8F8]">
+          <div className="inline-block">
+            <h1 className="text-gray-800 font-[Manrope] font-semibold tracking-[-0.01em] text-[22px]">
+              Прочитал в этом году
+            </h1>
+            <img
+              src="/underline-stroke.svg"
+              alt=""
+              aria-hidden="true"
+              className="block mx-auto -mt-1"
+              style={{ width: '100%', maxWidth: '220px', height: 'auto', opacity: 0.75 }}
+            />
+          </div>
+        </div>
+        <ShelfView
+          books={books}
+          decor={{ id: state.shelf.decorId, height: state.shelf.decorHeight }}
+        />
+      </section>
+
+      <div className="relative z-30 flex flex-col items-center gap-4 pt-24 px-8 text-center">
+        {books.length === 0 && (
+          <p className="text-gray-400 text-sm">Пока ничего не прочитано в этом году</p>
+        )}
+        <OwnShelfLink />
+      </div>
+    </div>
+  );
+}
+
+function OwnShelfLink() {
+  return (
+    <a href="/" className="text-sm text-gray-500 underline underline-offset-4 hover:text-black transition-colors">
+      Собрать свою полку
+    </a>
+  );
+}

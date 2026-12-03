@@ -15,6 +15,7 @@ type DbBook = {
   status: string | null;
   completed_at: string | null;
   pages: number | null;
+  spine_rgb: string | null;
 };
 
 // The app keeps dates as Unix time in ms; the database column is timestamptz
@@ -36,6 +37,7 @@ function dbToBook(db: DbBook): Book {
     status: db.status as Book['status'],
     finishedAt: db.completed_at ? Date.parse(db.completed_at) : undefined,
     pages: db.pages ?? undefined,
+    spineRgb: db.spine_rgb ?? undefined,
   };
 }
 
@@ -85,6 +87,7 @@ export async function updateBook(id: number, updates: Partial<Book>): Promise<vo
   if ('status' in updates) dbUpdates.status = updates.status ?? null;
   if ('finishedAt' in updates) dbUpdates.completed_at = toTimestamp(updates.finishedAt);
   if ('pages' in updates) dbUpdates.pages = updates.pages ?? null;
+  if ('spineRgb' in updates) dbUpdates.spine_rgb = updates.spineRgb ?? null;
 
   const { error } = await supabase.from('books').update(dbUpdates).eq('id', id);
   if (error) throw error;

@@ -1,13 +1,16 @@
 import React, { useState, useRef, useEffect, useReducer } from 'react';
 import { motion } from 'motion/react';
-import { Settings } from 'lucide-react';
+import { Settings, Share } from 'lucide-react';
+import { toast } from 'sonner';
 import { useNavigate } from 'react-router';
 import { loadShadowOpacity, loadShelfImage, loadDefaultShelfImage, STORAGE_KEY_SETTINGS } from './bookData';
 import type { Book } from './bookData';
 import { useBooksContext } from '../context/BooksContext';
 import { useAuth, isOwner } from '../context/AuthContext';
 import { buildSpineSVG, spineWidth, spineFinish, titleToRgb, applyColorSettings } from '../../lib/spineGenerator';
-import { extractColor, applyNoise } from '../../lib/colorExtractor';
+import { extractColor, applyNoise, rgbToHex, hexToRgb } from '../../lib/colorExtractor';
+import type { RGB } from '../../lib/colorExtractor';
+import { fetchShelf, saveDecor, enableShare } from '../../lib/supabaseShelf';
 import { currentYear, finishedInYear } from '../../lib/bookYears';
 
 const SPINE_COLOR_CACHE_KEY = 'spine-color-cache';
@@ -49,25 +52,69 @@ const DECOR_ITEMS = [
   { id: 'figure1', label: 'Тоторо', src: '/decor/figure1.webp', aspect: 258 / 332, baseSink: 0.01, baseWidth: 0.45, baseCenter: 0.42 },
 ];
 
-function loadDecorId(): string {
-  try {
-    const id = localStorage.getItem(DECOR_CHOICE_KEY);
-    if (id && DECOR_ITEMS.some((d) => d.id === id)) return id;
-  } catch { /* ignore */ }
-  return DEFAULT_DECOR.id;
-}
+type DecorSettings = { id: string; height: number };
 
 // Decor height is limited by the tallest allowed spine
 function clampDecorHeight(h: number): number {
   return Math.min(Math.max(h, DEFAULT_DECOR.minHeight), MAX_SPINE_HEIGHT);
 }
 
-function loadDecorHeight(): number {
+// Unknown or missing values fall back to the default decor
+function normalizeDecor(id?: string | null, height?: number | null): DecorSettings {
+  return {
+    id: id && DECOR_ITEMS.some((d) => d.id === id) ? id : DEFAULT_DECOR.id,
+    height: height && height > 0 ? clampDecorHeight(height) : DEFAULT_DECOR.defaultHeight,
+  };
+}
+
+function loadLocalDecor(): DecorSettings {
   try {
-    const raw = Number(localStorage.getItem(DECOR_HEIGHT_KEY));
-    if (raw > 0) return clampDecorHeight(raw);
+    return normalizeDecor(localStorage.getItem(DECOR_CHOICE_KEY), Number(localStorage.getItem(DECOR_HEIGHT_KEY)));
+  } catch {
+    return normalizeDecor();
+  }
+}
+
+function storeLocalDecor(decor: DecorSettings) {
+  try {
+    localStorage.setItem(DECOR_CHOICE_KEY, decor.id);
+    localStorage.setItem(DECOR_HEIGHT_KEY, String(decor.height));
   } catch { /* ignore */ }
-  return DEFAULT_DECOR.defaultHeight;
+}
+
+// Decor lives in the database, so a shared shelf shows it too.
+// localStorage gives it instantly on start; the first run moves this device's decor to the database.
+function useShelfDecor(userId: string | null): [DecorSettings, (decor: DecorSettings) => void] {
+  const [decor, setDecor] = useState<DecorSettings>(() => loadLocalDecor());
+  const changedRef = useRef(false);
+
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    fetchShelf(userId)
+      .then((shelf) => {
+        if (cancelled || changedRef.current) return;
+        if (shelf?.decor_id && shelf.decor_height) {
+          const saved = normalizeDecor(shelf.decor_id, shelf.decor_height);
+          setDecor(saved);
+          storeLocalDecor(saved);
+        } else {
+          const local = loadLocalDecor();
+          return saveDecor(userId, local.id, local.height);
+        }
+      })
+      .catch(console.error);
+    return () => { cancelled = true; };
+  }, [userId]);
+
+  const changeDecor = (next: DecorSettings) => {
+    changedRef.current = true;
+    setDecor(next);
+    storeLocalDecor(next);
+    if (userId) saveDecor(userId, next.id, next.height).catch(console.error);
+  };
+
+  return [decor, changeDecor];
 }
 
 function loadColorCache(): Map<number, [number, number, number]> {
@@ -90,30 +137,116 @@ function persistColor(bookId: number, rgb: [number, number, number]) {
   } catch { /* ignore */ }
 }
 
+// Drop the colour taken from an old cover, so the new cover's colour is taken next time
+export function forgetSpineColor(bookId: number) {
+  try {
+    const raw = localStorage.getItem(SPINE_COLOR_CACHE_KEY);
+    if (!raw) return;
+    const obj = JSON.parse(raw) as Record<string, unknown>;
+    delete obj[bookId];
+    localStorage.setItem(SPINE_COLOR_CACHE_KEY, JSON.stringify(obj));
+  } catch { /* ignore */ }
+}
+
 interface ShelfProps {
   // Archive shelf of a past year: these books only, no settings button and no decor
   books?: Book[];
 }
 
+// Spine colours waiting to be saved to the database; shared by all shelves on the page
+const savingColorIds = new Set<number>();
+let colorSaveQueue: Promise<void> = Promise.resolve();
+
+// The signed-in user's shelf: their books, their decor and the owner's settings button
 export function Shelf({ books: archiveBooks }: ShelfProps = {}) {
   const navigate = useNavigate();
-  const { books: allBooks } = useBooksContext();
+  const { books: allBooks, updateBook } = useBooksContext();
   const { user } = useAuth();
   const isArchive = archiveBooks !== undefined;
-  const showSettings = !isArchive && isOwner(user);
   // The main shelf holds this year's books only; it starts empty on January 1
   const books = archiveBooks ?? finishedInYear(allBooks, currentYear());
+  const [decor, changeDecor] = useShelfDecor(isArchive ? null : user?.id ?? null);
 
+  // Save each spine colour once, one request at a time, so a shared shelf gets the same colours
+  const saveSpineColor = (bookId: number, rgb: RGB) => {
+    if (savingColorIds.has(bookId)) return;
+    savingColorIds.add(bookId);
+    colorSaveQueue = colorSaveQueue
+      .then(() => updateBook(bookId, { spineRgb: rgbToHex(rgb) }))
+      .catch(console.error)
+      .finally(() => { savingColorIds.delete(bookId); });
+  };
+
+  // Link to this shelf: the phone's share sheet, or the clipboard where there is none
+  const shareShelf = async () => {
+    if (!user) return;
+    try {
+      const url = `${window.location.origin}/s/${await enableShare(user.id)}`;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'Моя полка', url });
+        } catch (e) {
+          // Closing the share sheet is not an error
+          if ((e as Error).name !== 'AbortError') throw e;
+        }
+      } else {
+        await navigator.clipboard.writeText(url);
+        toast.success('Ссылка скопирована');
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error('Не удалось поделиться полкой');
+    }
+  };
+
+  return (
+    <ShelfView
+      books={books}
+      archive={isArchive}
+      decor={decor}
+      onDecorChange={changeDecor}
+      onShare={isArchive ? undefined : shareShelf}
+      onOpenConfig={!isArchive && isOwner(user) ? () => navigate('/config') : undefined}
+      onColorResolved={saveSpineColor}
+    />
+  );
+}
+
+interface ShelfViewProps {
+  books: Book[];
+  // Past year's shelf: less room on top, no decor
+  archive?: boolean;
+  decor?: { id?: string | null; height?: number | null };
+  // Without it the decor can't be tapped, resized or swapped
+  onDecorChange?: (decor: DecorSettings) => void;
+  // Without it there is no share button
+  onShare?: () => void;
+  // Without it there is no settings button
+  onOpenConfig?: () => void;
+  // Called once per book whose spine colour came from this device, not from the database
+  onColorResolved?: (bookId: number, rgb: RGB) => void;
+}
+
+// Draws a shelf from the given data only, so a shared shelf looks the same as the owner's
+export function ShelfView({
+  books,
+  archive: isArchive = false,
+  decor: decorSettings,
+  onDecorChange,
+  onShare,
+  onOpenConfig,
+  onColorResolved,
+}: ShelfViewProps) {
   const [shadowOpacity, setShadowOpacity] = useState<number>(() => loadShadowOpacity());
   const [customShelfImage, setCustomShelfImage] = useState<string | null>(() => loadShelfImage());
   const [defaultShelfImage, setDefaultShelfImage] = useState<string | null>(() => loadDefaultShelfImage());
   const [touchedBookId, setTouchedBookId] = useState<number | null>(null);
   const [isScrolling, setIsScrolling] = useState(false);
-  const [decorHeight, setDecorHeight] = useState<number>(() => loadDecorHeight());
-  const [decorId, setDecorId] = useState<string>(() => loadDecorId());
   const [decorSelected, setDecorSelected] = useState(false);
 
-  const colorCacheRef = useRef<Map<number, [number, number, number]>>(loadColorCache());
+  // Colours this device took from covers (no title fallbacks in here)
+  const colorCacheRef = useRef<Map<number, RGB>>(loadColorCache());
+  const requestedColorsRef = useRef<Set<number>>(new Set());
   const [, forceUpdate] = useReducer((x: number) => x + 1, 0);
 
   const isScrollingRef = useRef(false);
@@ -323,17 +456,24 @@ export function Shelf({ books: archiveBooks }: ShelfProps = {}) {
 
   const finishedBooks = books;
 
+  // Spines without a saved colour: take it from this device's cache or from the cover.
+  // A book without a cover (or whose cover fails to load) keeps the title colour, which isn't saved.
   useEffect(() => {
     finishedBooks.forEach(book => {
-      if (colorCacheRef.current.has(book.id)) return;
-      colorCacheRef.current.set(book.id, titleToRgb(book.title));
-      if (book.coverImage) {
-        extractColor(book.coverImage).then(rgb => {
-          if (rgb) { colorCacheRef.current.set(book.id, rgb); persistColor(book.id, rgb); forceUpdate(); }
-        });
-      }
+      if (book.spineRgb || requestedColorsRef.current.has(book.id)) return;
+      requestedColorsRef.current.add(book.id);
+      const cached = colorCacheRef.current.get(book.id);
+      if (cached) { onColorResolved?.(book.id, cached); return; }
+      if (!book.coverImage) return;
+      extractColor(book.coverImage).then(rgb => {
+        if (!rgb) return;
+        colorCacheRef.current.set(book.id, rgb);
+        persistColor(book.id, rgb);
+        forceUpdate();
+        onColorResolved?.(book.id, rgb);
+      });
     });
-  }, [finishedBooks]);
+  }, [finishedBooks, onColorResolved]);
 
   const totalBooksWidth = finishedBooks.reduce((acc, book) => {
     const widthPx = spineWidth(book.pages, SHELF_MIN_SPINE_WIDTH, SPINE_WIDTH_SCALE);
@@ -344,18 +484,13 @@ export function Shelf({ books: archiveBooks }: ShelfProps = {}) {
   }, 0);
 
   // Decor object at the end of the shelf; never taller than the tallest spine
-  const decorH = clampDecorHeight(decorHeight);
-  const decor = DECOR_ITEMS.find((d) => d.id === decorId) ?? DECOR_ITEMS[0];
+  const decorState = normalizeDecor(decorSettings?.id, decorSettings?.height);
+  const decorH = decorState.height;
+  const decor = DECOR_ITEMS.find((d) => d.id === decorState.id) ?? DECOR_ITEMS[0];
   const decorW = isArchive ? 0 : Math.round(decorH * decor.aspect);
-  const chooseDecor = (id: string) => {
-    setDecorId(id);
-    try { localStorage.setItem(DECOR_CHOICE_KEY, id); } catch { /* ignore */ }
-  };
-  const resizeDecor = (factor: number) => {
-    const next = clampDecorHeight(Math.round(decorH * factor));
-    setDecorHeight(next);
-    try { localStorage.setItem(DECOR_HEIGHT_KEY, String(next)); } catch { /* ignore */ }
-  };
+  const chooseDecor = (id: string) => onDecorChange?.({ id, height: decorH });
+  const resizeDecor = (factor: number) =>
+    onDecorChange?.({ id: decor.id, height: clampDecorHeight(Math.round(decorH * factor)) });
 
   const bufferSpace = 100;
   const shelfWidth = totalBooksWidth + (isArchive ? 0 : DEFAULT_DECOR.gapLeft + decorW) + bufferSpace;
@@ -380,16 +515,28 @@ export function Shelf({ books: archiveBooks }: ShelfProps = {}) {
   return (
     <div className={`relative w-full shadow-sm bg-[#f8f8f8] ${isArchive ? 'pt-4' : 'pt-12'}`}>
 
-      {/* Configuration Button */}
-      {showSettings && (
-        <div className="absolute top-2 right-2 z-50">
-          <button
-            onClick={() => navigate('/config')}
-            className="p-2 rounded-full shadow-sm transition-all border border-gray-200 bg-white/80 text-gray-600 hover:bg-blue-600 hover:text-white"
-            title="Open Technical Configuration"
-          >
-            <Settings className="w-4 h-4" />
-          </button>
+      {/* Share and configuration buttons */}
+      {(onShare || onOpenConfig) && (
+        <div className="absolute top-2 right-2 z-50 flex gap-2">
+          {onShare && (
+            <button
+              onClick={onShare}
+              className="p-2 rounded-full shadow-sm transition-all border border-gray-200 bg-white/80 text-gray-600 hover:bg-blue-600 hover:text-white"
+              title="Поделиться полкой"
+              aria-label="Поделиться полкой"
+            >
+              <Share className="w-4 h-4" />
+            </button>
+          )}
+          {onOpenConfig && (
+            <button
+              onClick={onOpenConfig}
+              className="p-2 rounded-full shadow-sm transition-all border border-gray-200 bg-white/80 text-gray-600 hover:bg-blue-600 hover:text-white"
+              title="Open Technical Configuration"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+          )}
         </div>
       )}
 
@@ -448,7 +595,7 @@ export function Shelf({ books: archiveBooks }: ShelfProps = {}) {
             const isTouched = touchedBookId === book.id;
             const shouldAnimate = !isScrolling && isTouched;
 
-            const rawRgb = colorCacheRef.current.get(book.id) ?? titleToRgb(book.title);
+            const rawRgb = (book.spineRgb && hexToRgb(book.spineRgb)) || colorCacheRef.current.get(book.id) || titleToRgb(book.title);
             const rgb    = applyColorSettings(...rawRgb);
             const finish = spineFinish(book.id);
             const svgStr = buildSpineSVG(book, rgb, heightPx, SHELF_MIN_SPINE_WIDTH, SPINE_WIDTH_SCALE, finish);
@@ -534,9 +681,9 @@ export function Shelf({ books: archiveBooks }: ShelfProps = {}) {
           {/* Decor object (template: potted plant / figurine), stands after the last book */}
           {!isArchive && <div
             data-decor
-            className="relative z-[25] flex-shrink-0 cursor-pointer"
+            className={`relative z-[25] flex-shrink-0 ${onDecorChange ? 'cursor-pointer' : ''}`}
             style={{ marginLeft: DEFAULT_DECOR.gapLeft, width: decorW, height: decorH, touchAction: 'pan-x pan-y' }}
-            onClick={(e) => { e.stopPropagation(); setDecorSelected((v) => !v); }}
+            onClick={onDecorChange ? (e) => { e.stopPropagation(); setDecorSelected((v) => !v); } : undefined}
           >
             {/* Rounded bottom sinks below the board's top line and is clipped there */}
             <div className="absolute inset-0 overflow-hidden">
@@ -561,7 +708,7 @@ export function Shelf({ books: archiveBooks }: ShelfProps = {}) {
               }}
             />
             {/* Size and choice controls */}
-            {decorSelected && (
+            {decorSelected && onDecorChange && (
               <div className="absolute left-1/2 -translate-x-1/2 -top-11 flex items-center gap-2 z-50">
                 <button
                   type="button"
