@@ -48,10 +48,11 @@ export default function SharedShelfPage({ token }: { token: string }) {
     <div className="min-h-screen bg-[#F8F8F8] text-gray-900 font-sans pb-16">
       <SpineSymbols />
       <section className="bg-[#F8F8F8]">
-        <div className="text-center pt-3 pb-4 bg-[#F8F8F8]">
-          <div className="inline-block">
-            <h1 className="text-gray-800 font-[Manrope] font-semibold tracking-[-0.01em] text-[22px]">
-              Прочитал в этом году
+        {/* Owner's nickname big, what the shelf is small: no grammar to get wrong with any nickname */}
+        <div className="text-center pt-3 pb-4 px-4 bg-[#F8F8F8]">
+          <div className="inline-block max-w-full">
+            <h1 className="text-gray-800 font-[Manrope] font-semibold tracking-[-0.01em] text-[22px] break-words">
+              {state.shelf.displayName ?? 'Прочитано в этом году'}
             </h1>
             <img
               src="/underline-stroke.svg"
@@ -61,6 +62,9 @@ export default function SharedShelfPage({ token }: { token: string }) {
               style={{ width: '100%', maxWidth: '220px', height: 'auto', opacity: 0.75 }}
             />
           </div>
+          {state.shelf.displayName && (
+            <p className="mt-1 text-sm text-gray-500">прочитано в {currentYear()}</p>
+          )}
         </div>
         <ShelfView
           books={books}

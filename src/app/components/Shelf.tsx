@@ -10,7 +10,8 @@ import { useAuth, isOwner } from '../context/AuthContext';
 import { buildSpineSVG, spineWidth, spineFinish, titleToRgb, applyColorSettings } from '../../lib/spineGenerator';
 import { extractColor, applyNoise, rgbToHex, hexToRgb } from '../../lib/colorExtractor';
 import type { RGB } from '../../lib/colorExtractor';
-import { fetchShelf, saveDecor, enableShare } from '../../lib/supabaseShelf';
+import { fetchShelf, saveDecor, saveShelf, newShareToken } from '../../lib/supabaseShelf';
+import { NicknameDialog } from './NicknameDialog';
 import { currentYear, finishedInYear } from '../../lib/bookYears';
 
 const SPINE_COLOR_CACHE_KEY = 'spine-color-cache';
@@ -82,18 +83,26 @@ function storeLocalDecor(decor: DecorSettings) {
   } catch { /* ignore */ }
 }
 
-// Decor lives in the database, so a shared shelf shows it too.
-// localStorage gives it instantly on start; the first run moves this device's decor to the database.
-function useShelfDecor(userId: string | null): [DecorSettings, (decor: DecorSettings) => void] {
+type ShareInfo = { token: string | null; displayName: string | null };
+
+// Decor, share link and nickname live in the database, so a shared shelf shows them too.
+// localStorage gives the decor instantly on start; the first run moves this device's decor to the database.
+function useShelfSettings(userId: string | null) {
   const [decor, setDecor] = useState<DecorSettings>(() => loadLocalDecor());
-  const changedRef = useRef(false);
+  const [share, setShare] = useState<ShareInfo>({ token: null, displayName: null });
+  const decorChangedRef = useRef(false);
 
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
     fetchShelf(userId)
       .then((shelf) => {
-        if (cancelled || changedRef.current) return;
+        if (cancelled) return;
+        setShare((prev) => ({
+          token: prev.token ?? shelf?.share_token ?? null,
+          displayName: prev.displayName ?? shelf?.display_name ?? null,
+        }));
+        if (decorChangedRef.current) return;
         if (shelf?.decor_id && shelf.decor_height) {
           const saved = normalizeDecor(shelf.decor_id, shelf.decor_height);
           setDecor(saved);
@@ -108,13 +117,30 @@ function useShelfDecor(userId: string | null): [DecorSettings, (decor: DecorSett
   }, [userId]);
 
   const changeDecor = (next: DecorSettings) => {
-    changedRef.current = true;
+    decorChangedRef.current = true;
     setDecor(next);
     storeLocalDecor(next);
     if (userId) saveDecor(userId, next.id, next.height).catch(console.error);
   };
 
-  return [decor, changeDecor];
+  return { decor, changeDecor, share, setShare };
+}
+
+// Opens the phone's share sheet, or copies the link where there is none.
+// Must run right inside a tap: Safari refuses to share after an await.
+function openShareSheet(url: string) {
+  if (navigator.share) {
+    navigator.share({ title: 'Моя полка', url }).catch((e: Error) => {
+      // Closing the share sheet is not an error
+      if (e.name === 'AbortError') return;
+      console.error(e);
+      toast.error('Не удалось поделиться полкой');
+    });
+  } else {
+    navigator.clipboard.writeText(url)
+      .then(() => toast.success('Ссылка скопирована'))
+      .catch((e) => { console.error(e); toast.error('Не удалось скопировать ссылку'); });
+  }
 }
 
 function loadColorCache(): Map<number, [number, number, number]> {
@@ -165,7 +191,8 @@ export function Shelf({ books: archiveBooks }: ShelfProps = {}) {
   const isArchive = archiveBooks !== undefined;
   // The main shelf holds this year's books only; it starts empty on January 1
   const books = archiveBooks ?? finishedInYear(allBooks, currentYear());
-  const [decor, changeDecor] = useShelfDecor(isArchive ? null : user?.id ?? null);
+  const { decor, changeDecor, share, setShare } = useShelfSettings(isArchive ? null : user?.id ?? null);
+  const [askingNickname, setAskingNickname] = useState(false);
 
   // Save each spine colour once, one request at a time, so a shared shelf gets the same colours
   const saveSpineColor = (bookId: number, rgb: RGB) => {
@@ -177,38 +204,41 @@ export function Shelf({ books: archiveBooks }: ShelfProps = {}) {
       .finally(() => { savingColorIds.delete(bookId); });
   };
 
-  // Link to this shelf: the phone's share sheet, or the clipboard where there is none
-  const shareShelf = async () => {
+  // The first share asks for a nickname; the link token is made here, so the share sheet
+  // opens at once and the database is updated after it
+  const shareShelf = (displayName: string | null = share.displayName) => {
     if (!user) return;
-    try {
-      const url = `${window.location.origin}/s/${await enableShare(user.id)}`;
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: 'Моя полка', url });
-        } catch (e) {
-          // Closing the share sheet is not an error
-          if ((e as Error).name !== 'AbortError') throw e;
-        }
-      } else {
-        await navigator.clipboard.writeText(url);
-        toast.success('Ссылка скопирована');
-      }
-    } catch (e) {
+    if (!displayName) { setAskingNickname(true); return; }
+    const token = share.token ?? newShareToken();
+    openShareSheet(`${window.location.origin}/s/${token}`);
+    if (token === share.token && displayName === share.displayName) return;
+    setShare({ token, displayName });
+    saveShelf(user.id, { share_token: token, display_name: displayName }).catch((e) => {
       console.error(e);
-      toast.error('Не удалось поделиться полкой');
-    }
+      toast.error('Не удалось сохранить ссылку, попробуйте ещё раз');
+      setShare(share);
+    });
   };
 
   return (
-    <ShelfView
-      books={books}
-      archive={isArchive}
-      decor={decor}
-      onDecorChange={changeDecor}
-      onShare={isArchive ? undefined : shareShelf}
-      onOpenConfig={!isArchive && isOwner(user) ? () => navigate('/config') : undefined}
-      onColorResolved={saveSpineColor}
-    />
+    <>
+      <ShelfView
+        books={books}
+        archive={isArchive}
+        decor={decor}
+        onDecorChange={changeDecor}
+        onShare={isArchive ? undefined : () => shareShelf()}
+        onOpenConfig={!isArchive && isOwner(user) ? () => navigate('/config') : undefined}
+        onColorResolved={saveSpineColor}
+      />
+      {askingNickname && (
+        <NicknameDialog
+          submitLabel="Поделиться"
+          onClose={() => setAskingNickname(false)}
+          onSubmit={(name) => { setAskingNickname(false); shareShelf(name); }}
+        />
+      )}
+    </>
   );
 }
 
