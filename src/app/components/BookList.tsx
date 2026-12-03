@@ -79,7 +79,9 @@ export function BookList({ title = 'Хочу прочитать', filter = 'acti
     (filter === 'finished'
       ? book.status === 'Finished' && (year === undefined || getFinishedYear(book) === year)
       : book.status !== 'Finished')
-  );
+  )
+    // Books being read go on top; the rest keep their order
+    .sort((a, b) => Number(b.status === 'Reading') - Number(a.status === 'Reading'));
   const statusOptions: Array<'To Read' | 'Reading' | 'Finished'> = ['To Read', 'Reading', 'Finished'];
 
   return (
