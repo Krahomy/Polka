@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { useAuth } from './AuthContext';
 import type { Book } from '../components/bookData';
 import {
@@ -7,6 +8,7 @@ import {
   updateBook as dbUpdateBook,
   deleteBook as dbDeleteBook,
 } from '../../lib/supabaseBooks';
+import { takePendingBook, hasBook } from '../../lib/pendingBook';
 
 const SPINE_COLORS = [
   'bg-[#3b3b3b]', 'bg-[#1e293b]', 'bg-[#92400e]', 'bg-[#4b5563]',
@@ -15,6 +17,18 @@ const SPINE_COLORS = [
 ];
 const HEIGHT_OPTIONS = ['h-48', 'h-50', 'h-52', 'h-54', 'h-56'];
 const WIDTH_OPTIONS = ['w-8', 'w-9', 'w-10'];
+
+const pick = <T,>(options: T[]): T => options[Math.floor(Math.random() * options.length)];
+
+// Look of a new book on the shelf: random height, width, colour and tilt
+export function newBookLook(): Pick<Book, 'height' | 'width' | 'spineColor' | 'tilt'> {
+  return {
+    height: pick(HEIGHT_OPTIONS),
+    width: pick(WIDTH_OPTIONS),
+    spineColor: pick(SPINE_COLORS),
+    tilt: Math.floor(Math.random() * 9) - 4,
+  };
+}
 
 interface BooksContextValue {
   books: Book[];
@@ -40,6 +54,19 @@ export function BooksProvider({ children }: { children: React.ReactNode }) {
       .then(async (fetched) => {
         if (cancelled) return;
         setBooks(fetched);
+        // A book picked on someone's shared shelf before signing in
+        const pending = takePendingBook();
+        if (pending && !hasBook(fetched, pending)) {
+          const added = await insertBook(user.id, {
+            ...pending,
+            pages: pending.pages ?? 300,
+            ...newBookLook(),
+            status: 'To Read',
+          });
+          if (cancelled) return;
+          setBooks(prev => [...prev, added]);
+          toast.success(`«${added.title}» добавлена в «Хочу прочитать»`);
+        }
       })
       .catch(console.error)
       .finally(() => { if (!cancelled) setLoading(false); });
@@ -54,10 +81,7 @@ export function BooksProvider({ children }: { children: React.ReactNode }) {
       author,
       coverImage,
       pages: pages ?? 300,
-      height: HEIGHT_OPTIONS[Math.floor(Math.random() * HEIGHT_OPTIONS.length)],
-      width: WIDTH_OPTIONS[Math.floor(Math.random() * WIDTH_OPTIONS.length)],
-      spineColor: SPINE_COLORS[Math.floor(Math.random() * SPINE_COLORS.length)],
-      tilt: Math.floor(Math.random() * 9) - 4,
+      ...newBookLook(),
       status: 'To Read',
     });
     setBooks(prev => [...prev, newBook]);

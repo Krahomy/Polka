@@ -96,8 +96,9 @@ AS $$
       SELECT json_agg(json_build_object(
         'id', b.id, 'title', b.title, 'author', b.author, 'height', b.height,
         'pages', b.pages, 'tilt', b.tilt, 'status', b.status, 'spine_rgb', b.spine_rgb,
-        -- the cover is needed only while the spine colour isn't saved (covers can be big data URLs)
-        'cover_image', CASE WHEN b.spine_rgb IS NULL THEN b.cover_image END,
+        -- covers are shown on the book card; uploaded data URLs can be hundreds of KB,
+        -- so those go out only while the spine colour still has to be taken from them
+        'cover_image', CASE WHEN b.spine_rgb IS NULL OR b.cover_image NOT LIKE 'data:%' THEN b.cover_image END,
         'completed_at', b.completed_at) ORDER BY b.id)
       FROM public.books b
       WHERE b.user_id = s.user_id AND b.status = 'Finished'), '[]'::json))
