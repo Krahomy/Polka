@@ -94,9 +94,14 @@ export default function SharedShelfPage({ token }: { token: string }) {
   );
 }
 
+// Opens sign-up for a new visitor; a signed-in user just goes to their own shelf
 function OwnShelfLink() {
   return (
-    <a href="/" className="text-sm text-gray-500 underline underline-offset-4 hover:text-black transition-colors">
+    <a
+      href="/?signup"
+      className="inline-block rounded-full px-8 py-3.5 font-[Manrope] font-semibold text-[17px] text-[#fff8ef] shadow-md transition-transform active:scale-[0.97] hover:shadow-lg"
+      style={{ background: 'linear-gradient(to bottom, #e3a586, #c0704f)' }}
+    >
       Собрать свою полку
     </a>
   );
