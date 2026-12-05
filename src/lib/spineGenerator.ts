@@ -119,6 +119,25 @@ function fitText(text: string, availLen: number, minSz: number, maxSz: number): 
   return { sz: Math.round(sz * 10) / 10, text: out };
 }
 
+// Real text length in SVG units (letter-spacing included), measured on a canvas with the same font stack.
+// null outside the browser
+let measureCtx: CanvasRenderingContext2D | null | undefined;
+const measureCache = new Map<string, number>();
+
+function measureText(text: string, font: FontDef, sz: number): number | null {
+  const key = `${font.family}|${font.weight}|${font.style}|${sz}|${text}`;
+  const cached = measureCache.get(key);
+  if (cached !== undefined) return cached;
+  if (measureCtx === undefined) {
+    measureCtx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+  }
+  if (!measureCtx) return null;
+  measureCtx.font = `${font.style} ${font.weight} ${sz}px '${font.family}',Georgia,serif`;
+  const len = measureCtx.measureText(text).width + text.length * parseFloat(font.spacing) * sz;
+  measureCache.set(key, len);
+  return len;
+}
+
 // ─── Public API ───────────────────────────────────────────────────────────────
 
 export const MIN_SPINE_WIDTH = 12;
@@ -212,9 +231,27 @@ export function buildSpineSVG(book: SpineBook, rgb: RGB, heightPx: number, minWi
   // some iOS Safari versions add it on top of textLength, the title overflows and is clipped at both ends
   const titleNeedsLen = titleEstLen >= avail * 0.80;
 
-  const authorFit = (SHOW_AUTHOR && book.author && titleIsShort)
+  const tCY0 = h * 0.36;
+  const aCY  = h * 0.69;
+  let authorFit = (SHOW_AUTHOR && book.author && titleIsShort)
     ? fitText(book.author, avail * 0.40, 5.5, 9)
     : null;
+
+  // The estimate is too small for wide capitals, so check the measured lengths: hide the author if the title
+  // runs into it or past the top edge. The gap covers glyphs of italic and serif fonts sticking out past their advance
+  let divY = h * 0.50;
+  if (authorFit) {
+    const titleRealLen  = measureText(titleFit.text, font, titleFit.sz);
+    const authorRealLen = measureText(authorFit.text, font, authorFit.sz);
+    if (titleRealLen !== null && authorRealLen !== null) {
+      const gap       = titleFit.sz * 0.25 + 2;
+      const titleTop  = tCY0 - titleRealLen / 2;
+      const titleBot  = tCY0 + titleRealLen / 2;
+      const authorTop = aCY - authorRealLen / 2;
+      if (authorTop - titleBot < gap || titleTop - pad < gap / 2) authorFit = null;
+      else divY = (titleBot + authorTop) / 2;
+    }
+  }
 
   // Uppercase-only title (no author): reduce font size by 15%
   if (titleUppercase && !authorFit) {
@@ -222,10 +259,8 @@ export function buildSpineSVG(book: SpineBook, rgb: RGB, heightPx: number, minWi
   }
 
   const tCX = w / 2;
-  const tCY = authorFit ? h * 0.36 : h * 0.5;
+  const tCY = authorFit ? tCY0 : h * 0.5;
   const aCX = w / 2;
-  const aCY = h * 0.69;
-  const divY = h * 0.50;
 
   const filterTag = !light
     ? `<filter id="ts_${id}" x="-30%" y="-30%" width="160%" height="160%">
