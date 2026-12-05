@@ -80,8 +80,10 @@ export function BookList({ title = 'Хочу прочитать', filter = 'acti
       ? book.status === 'Finished' && (year === undefined || getFinishedYear(book) === year)
       : book.status !== 'Finished')
   )
-    // Books being read go on top; the rest keep their order
-    .sort((a, b) => Number(b.status === 'Reading') - Number(a.status === 'Reading'));
+    // Finished: the most recently finished on top. Active: books being read on top, the rest keep their order
+    .sort((a, b) => filter === 'finished'
+      ? (b.finishedAt ?? 0) - (a.finishedAt ?? 0)
+      : Number(b.status === 'Reading') - Number(a.status === 'Reading'));
   const statusOptions: Array<'To Read' | 'Reading' | 'Finished'> = ['To Read', 'Reading', 'Finished'];
 
   return (
