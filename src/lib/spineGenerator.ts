@@ -208,6 +208,8 @@ export function buildSpineSVG(book: SpineBook, rgb: RGB, heightPx: number, minWi
   let   titleFit      = fitText(displayTitle, avail, 7, titleMaxSz);
   const titleEstLen   = titleFit.text.length * 0.65 * titleFit.sz;
   const titleIsShort  = titleEstLen < avail * 0.55;
+  // Long titles are stretched to the spine with textLength. Letter-spacing is dropped for them:
+  // some iOS Safari versions add it on top of textLength, the title overflows and is clipped at both ends
   const titleNeedsLen = titleEstLen >= avail * 0.80;
 
   const authorFit = (SHOW_AUTHOR && book.author && titleIsShort)
@@ -336,7 +338,7 @@ ${finishUnder}
   font-size="${titleFit.sz}px"
   font-weight="${font.weight}"
   font-style="${font.style}"
-  letter-spacing="${font.spacing}"
+  ${titleNeedsLen ? '' : `letter-spacing="${font.spacing}"`}
   fill="${titleFill}"
   text-anchor="middle"
   dominant-baseline="middle"
