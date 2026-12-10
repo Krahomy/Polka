@@ -7,6 +7,10 @@ export const GARLAND_ENABLED = true;
 // Lamps overlap by their negative margins, so a segment is 289px wide.
 const SEGMENT_WIDTH = 289;
 
+// Glow around each lamp: blur radius and how far the filter area reaches past the lamp so the blur isn't cut off
+const GLOW_BLUR = 4;
+const GLOW_PAD = 4;
+
 const LAMPS = [
   {
     width: 64, height: 20,
@@ -61,13 +65,19 @@ export function Garland({ width }: { width: number }) {
             return (
               <svg key={i} className={`garland-item garland-item${i + 1}`} width={l.width} height={l.height} fill="none">
                 <path d={l.wire} stroke="currentColor" />
-                <g opacity=".8" filter={`url(#${filterId})`}>
+                <g filter={`url(#${filterId})`}>
                   <path className="garland-lamp" d={l.glow} fill="currentColor" />
                 </g>
                 <path className="garland-lamp" d={l.lamp} fill="currentColor" />
                 <defs>
-                  <filter id={filterId} {...l.filter} filterUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
-                    <feGaussianBlur stdDeviation="3" />
+                  <filter
+                    id={filterId}
+                    x={l.filter.x - GLOW_PAD}
+                    y={l.filter.y - GLOW_PAD}
+                    width={l.filter.width + GLOW_PAD * 2}
+                    height={l.filter.height + GLOW_PAD * 2}
+                    filterUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
+                    <feGaussianBlur stdDeviation={GLOW_BLUR} />
                   </filter>
                 </defs>
               </svg>
