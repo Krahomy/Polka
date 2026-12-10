@@ -6,7 +6,8 @@
   left: 0;
   right: 0;
   display: flex;
-  overflow: hidden;
+  /* Clip sideways only, so the glow below the lamps isn't cut off */
+  overflow-x: clip;
   pointer-events: none;
   animation: garland-fade-in 0.4s forwards;
 }
