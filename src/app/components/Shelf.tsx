@@ -12,6 +12,7 @@ import { extractColor, applyNoise, rgbToHex, hexToRgb } from '../../lib/colorExt
 import type { RGB } from '../../lib/colorExtractor';
 import { fetchShelf, saveDecor, saveShelf, newShareToken } from '../../lib/supabaseShelf';
 import { NicknameDialog } from './NicknameDialog';
+import { Garland, GARLAND_ENABLED } from './Garland';
 import { currentYear, finishedInYear } from '../../lib/bookYears';
 
 const SPINE_COLOR_CACHE_KEY = 'spine-color-cache';
@@ -805,6 +806,8 @@ export function ShelfView({
             }}
           ></div>
         </div>
+        {/* New Year garland: main and shared shelves only, not past years */}
+        {GARLAND_ENABLED && !isArchive && <Garland width={shelfWidth} />}
         </div>
 
         {/* Shadow under the shelf: inside the scroll area, so it moves with the board, edge bounce included */}

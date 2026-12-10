@@ -1,0 +1,100 @@
+/* New Year garland under the shelf board (component: Garland.tsx) */
+
+.garland {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  display: flex;
+  overflow: hidden;
+  pointer-events: none;
+  animation: garland-fade-in 0.4s forwards;
+}
+
+.garland-segment {
+  display: flex;
+  flex-shrink: 0;
+}
+
+/* The wire takes the svg's color; lamps get their own from the animation */
+.garland-item {
+  flex-shrink: 0;
+  overflow: visible;
+  color: #1e4d2b;
+}
+
+.garland-lamp {
+  will-change: transform;
+  transform: translateZ(0);
+  animation-duration: 12s;
+  animation-iteration-count: infinite;
+  animation-timing-function: steps(24, end);
+}
+
+/* Lamps overlap and sit at slightly different heights, so the wire sags unevenly */
+.garland-item1 { margin-top: -5px; margin-left: -9px; }
+.garland-item2 { margin-top: -3px; margin-left: -8px; }
+.garland-item3 { margin-top: -8px; margin-left: -8px; }
+.garland-item4 { margin-top: -6px; margin-left: -8px; }
+.garland-item5 { margin-top: -7px; margin-left: -10px; }
+
+.garland-item1 .garland-lamp { animation-name: garland-colors1; }
+.garland-item2 .garland-lamp { animation-name: garland-colors2; }
+.garland-item3 .garland-lamp { animation-name: garland-colors3; }
+.garland-item4 .garland-lamp { animation-name: garland-colors4; }
+.garland-item5 .garland-lamp { animation-name: garland-colors5; }
+
+/* "Reduce motion" in settings: lamps keep their first colour and don't blink */
+@media (prefers-reduced-motion: reduce) {
+  .garland-lamp { animation: none; }
+  .garland-item1 .garland-lamp { color: #07f; }
+  .garland-item2 .garland-lamp { color: #f679ff; }
+  .garland-item3 .garland-lamp { color: #17d685; }
+  .garland-item4 .garland-lamp { color: #ffd91d; }
+  .garland-item5 .garland-lamp { color: #ab47e9; }
+}
+
+@keyframes garland-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes garland-colors1 {
+  0%, 100% { color: #07f; }
+  20% { color: #17d685; }
+  40% { color: #ffd91d; }
+  60% { color: #f679ff; }
+  80% { color: #ab47e9; }
+}
+
+@keyframes garland-colors2 {
+  0%, 100% { color: #f679ff; }
+  20% { color: #ffd91d; }
+  40% { color: #ab47e9; }
+  60% { color: #07f; }
+  80% { color: #17d685; }
+}
+
+@keyframes garland-colors3 {
+  0%, 100% { color: #17d685; }
+  20% { color: #07f; }
+  40% { color: #ab47e9; }
+  60% { color: #f679ff; }
+  80% { color: #ffd91d; }
+}
+
+@keyframes garland-colors4 {
+  0%, 100% { color: #ffd91d; }
+  20% { color: #f679ff; }
+  40% { color: #17d685; }
+  60% { color: #07f; }
+  80% { color: #ab47e9; }
+}
+
+@keyframes garland-colors5 {
+  0%, 100% { color: #ab47e9; }
+  20% { color: #07f; }
+  40% { color: #17d685; }
+  60% { color: #ffd91d; }
+  80% { color: #f679ff; }
+}
