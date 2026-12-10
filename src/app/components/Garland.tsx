@@ -7,9 +7,10 @@ export const GARLAND_ENABLED = true;
 // Lamps overlap by their negative margins, so a segment is 289px wide.
 const SEGMENT_WIDTH = 289;
 
-// Glow around each lamp: blur radius and how far the filter area reaches past the lamp so the blur isn't cut off
-const GLOW_BLUR = 4;
-const GLOW_PAD = 4;
+// Glow around each lamp: blur radius, brightness multiplier, and how far the filter area reaches past the lamp so the blur isn't cut off
+const GLOW_BLUR = 5;
+const GLOW_STRENGTH = 1.6;
+const GLOW_PAD = 6;
 
 const LAMPS = [
   {
@@ -78,6 +79,9 @@ export function Garland({ width }: { width: number }) {
                     height={l.filter.height + GLOW_PAD * 2}
                     filterUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
                     <feGaussianBlur stdDeviation={GLOW_BLUR} />
+                    <feComponentTransfer>
+                      <feFuncA type="linear" slope={GLOW_STRENGTH} />
+                    </feComponentTransfer>
                   </filter>
                 </defs>
               </svg>
