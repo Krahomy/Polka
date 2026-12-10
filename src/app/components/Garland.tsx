@@ -8,9 +8,9 @@ export const GARLAND_ENABLED = true;
 const SEGMENT_WIDTH = 289;
 
 // Glow around each lamp: blur radius, brightness multiplier, and how far the filter area reaches past the lamp so the blur isn't cut off
-const GLOW_BLUR = 5;
-const GLOW_STRENGTH = 1.6;
-const GLOW_PAD = 6;
+const GLOW_BLUR = 6;
+const GLOW_STRENGTH = 2.2;
+const GLOW_PAD = 8;
 
 const LAMPS = [
   {
